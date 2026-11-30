@@ -511,6 +511,16 @@
   <script>
     const GOAL = 1000;
     const STORAGE_KEY = "chaeeun_diet_tracker_v1";
+    const SEED_MARKER_KEY = "chaeeun_diet_tracker_exseed_v1";
+
+    // 배포 전에 이미 페이지를 열어 localStorage에 데이터가 저장된 브라우저도
+    // 11/30 기본 운동(걷기 6,883보)을 한 번만 보충받도록 하는 시드.
+    // 사용자가 직접 넣은 운동(비어 있지 않은 경우)은 절대 건드리지 않는다.
+    const EXERCISE_SEED = {
+      "2026-11-30": [
+        { id: "steps-2026-11-30", name: "걷기 6,883보 (4.78km · 계단 11층)", kcal: 190 }
+      ]
+    };
 
     const DEFAULT_DATA = {
       "2026-11-30": {
@@ -527,7 +537,9 @@
           { meal: "간식/음료", name: "비타500 작은 병 1개 (100ml)", kcal: 50, c: 12, p: 0, f: 0 },
           { meal: "간식/음료", name: "빈츠 황치즈 낱개 1개", kcal: 45, c: 5, p: 1, f: 2.4 }
         ],
-        exercises: []
+        exercises: [
+          { id: "steps-2026-11-30", name: "걷기 6,883보 (4.78km · 계단 11층)", kcal: 190 }
+        ]
       },
       "2026-11-26": {
         label: "11/26 (1일차)",
@@ -542,14 +554,46 @@
       }
     };
 
+    function seedMissingExercises(data) {
+      try {
+        if (localStorage.getItem(SEED_MARKER_KEY)) return false;
+      } catch {
+        return false;
+      }
+      let changed = false;
+      Object.entries(EXERCISE_SEED).forEach(([date, items]) => {
+        if (!data[date]) {
+          if (!DEFAULT_DATA[date]) return;
+          data[date] = structuredClone(DEFAULT_DATA[date]);
+          changed = true;
+          return;
+        }
+        const list = data[date].exercises || (data[date].exercises = []);
+        // 이미 운동 기록이 있으면 사용자 입력으로 보고 그대로 둔다.
+        if (list.length > 0) return;
+        items.forEach((item) => list.push({ ...item }));
+        changed = true;
+      });
+      try {
+        localStorage.setItem(SEED_MARKER_KEY, "1");
+      } catch {}
+      return changed;
+    }
+
     function loadData() {
+      let data;
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return structuredClone(DEFAULT_DATA);
-        return JSON.parse(raw);
+        data = raw ? JSON.parse(raw) : structuredClone(DEFAULT_DATA);
       } catch {
-        return structuredClone(DEFAULT_DATA);
+        data = structuredClone(DEFAULT_DATA);
       }
+      if (seedMissingExercises(data)) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        } catch {}
+      }
+      return data;
     }
 
     let db = loadData();
