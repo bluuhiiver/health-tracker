@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CHAE-EUN · 1,000kcal Tracker</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f8fafc;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --black: #09090b;
+      --text: #18181b;
+      --muted: #64748b;
+      --blue: #2563eb;
+      --blue-dark: #1d4ed8;
+      --blue-soft: #eff6ff;
+      --blue-border: #bfdbfe;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Apple SD Gothic Neo", -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      letter-spacing: -0.02em;
+    }
+
+    .wrap {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 24px 18px 80px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      margin-bottom: 20px;
+    }
+
+    .brand-tag {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--blue);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--black);
+      line-height: 1.2;
+    }
+
+    .goal-pill {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--black);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 999px;
+    }
+
+    /* Date switcher */
+    .date-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      margin-bottom: 16px;
+      scrollbar-width: none;
+    }
+    .date-bar::-webkit-scrollbar { display: none; }
+
+    .date-btn {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .date-btn.active {
+      background: var(--black);
+      color: #ffffff;
+      border-color: var(--black);
+    }
+
+    /* Summary Card */
+    .summary-card {
+      background: var(--black);
+      color: #ffffff;
+      border-radius: 20px;
+      padding: 22px 20px;
+      margin-bottom: 18px;
+    }
+
+    .summary-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 14px;
+    }
+
+    .summary-label {
+      font-size: 13px;
+      color: #a1a1aa;
+      font-weight: 500;
+    }
+
+    .net-kcal {
+      font-size: 38px;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+    .net-kcal span {
+      font-size: 15px;
+      font-weight: 600;
+      color: #a1a1aa;
+      margin-left: 4px;
+    }
+
+    .remain-badge {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--blue);
+      color: #ffffff;
+    }
+
+    .formula-row {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto 1fr;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+    }
+
+    .formula-box {
+      text-align: center;
+    }
+    .formula-box .k {
+      font-size: 11px;
+      color: #a1a1aa;
+      margin-bottom: 2px;
+    }
+    .formula-box .v {
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .formula-box.minus .v {
+      color: #60a5fa;
+    }
+    .formula-op {
+      font-size: 15px;
+      font-weight: 700;
+      color: #71717a;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--blue);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .macros {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .macro-item {
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+    }
+    .macro-item span:first-child { color: #a1a1aa; }
+    .macro-item strong { color: #ffffff; font-weight: 700; }
+
+    /* Section */
+    .section {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--black);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .section-sub {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--black);
+    }
+    .section-sub.blue {
+      color: var(--blue);
+    }
+
+    .item-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .item-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      background: var(--surface);
+      border-radius: 12px;
+      gap: 10px;
+    }
+
+    .item-row.exercise {
+      background: var(--blue-soft);
+      border: 1px solid var(--blue-border);
+    }
+
+    .item-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .item-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--black);
+      margin-bottom: 2px;
+      word-break: keep-all;
+    }
+
+    .item-meta {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .item-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .kcal-badge {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--black);
+    }
+    .kcal-badge.minus {
+      color: var(--blue-dark);
+    }
+
+    .del-btn {
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+    .del-btn:hover { color: var(--black); }
+
+    /* Quick add forms */
+    .add-grid {
+      display: grid;
+      grid-template-columns: 1fr 82px;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .add-grid-3 {
+      display: grid;
+      grid-template-columns: 90px 1fr 78px;
+      gap: 6px;
+      margin-top: 12px;
+    }
+
+    input, select {
+      font-family: inherit;
+      font-size: 13px;
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--black);
+      outline: none;
+      width: 100%;
+    }
+    input:focus, select:focus {
+      border-color: var(--blue);
+    }
+
+    .btn {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+    .btn:active { opacity: 0.8; }
+
+    .btn-black {
+      background: var(--black);
+      color: #ffffff;
+    }
+    .btn-blue {
+      background: var(--blue);
+      color: #ffffff;
+    }
+    .btn-outline {
+      background: var(--bg);
+      color: var(--black);
+      border: 1px solid var(--border);
+    }
+
+    .full-btn {
+      width: 100%;
+      margin-top: 8px;
+    }
+
+    /* Ask Mew bridge box */
+    .bridge-card {
+      background: var(--blue-soft);
+      border: 1px solid var(--blue-border);
+      border-radius: 18px;
+      padding: 16px;
+      margin-top: 16px;
+    }
+    .bridge-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--blue-dark);
+      margin-bottom: 4px;
+    }
+    .bridge-desc {
+      font-size: 12px;
+      color: var(--text);
+      line-height: 1.5;
+      margin-bottom: 12px;
+    }
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--black);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 16px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="brand-tag">Diet &amp; Burn Tracker</div>
+        <h1>채은 님 식단·운동</h1>
+      </div>
+      <div class="goal-pill">목표 1,000 kcal</div>
+    </header>
+
+    <div class="date-bar" id="dateBar"></div>
+
+    <section class="summary-card">
+      <div class="summary-top">
+        <div>
+          <div class="summary-label">오늘 순 칼로리 (섭취 − 운동)</div>
+          <div class="net-kcal" id="netKcal">0<span>kcal</span></div>
+        </div>
+        <div class="remain-badge" id="remainBadge">잔여 1,000 kcal</div>
+      </div>
+
+      <div class="formula-row">
+        <div class="formula-box">
+          <div class="k">총 섭취</div>
+          <div class="v" id="intakeTotal">+0</div>
+        </div>
+        <div class="formula-op">−</div>
+        <div class="formula-box minus">
+          <div class="k">운동 차감</div>
+          <div class="v" id="burnTotal">-0</div>
+        </div>
+        <div class="formula-op">=</div>
+        <div class="formula-box">
+          <div class="k">순 칼로리</div>
+          <div class="v" id="netTotal">0</div>
+        </div>
+      </div>
+
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+      </div>
+
+      <div class="macros">
+        <div class="macro-item"><span>탄수</span><strong id="macroC">0g</strong></div>
+        <div class="macro-item"><span>단백질</span><strong id="macroP">0g</strong></div>
+        <div class="macro-item"><span>지방</span><strong id="macroF">0g</strong></div>
+      </div>
+    </section>
+
+    <!-- Food Section -->
+    <section class="section">
+      <div class="section-head">
+        <div class="section-title">🍽️ 먹은 음식</div>
+        <div class="section-sub" id="foodSubtotal">+0 kcal</div>
+      </div>
+      <div class="item-list" id="foodList"></div>
+
+      <div class="add-grid-3">
+        <select id="foodMeal">
+          <option value="아침">아침</option>
+          <option value="점심">점심</option>
+          <option value="저녁">저녁</option>
+          <option value="간식/음료">간식/음료</option>
+        </select>
+        <input id="foodName" type="text" placeholder="음식명 (모르면 kcal 비워도 OK)" />
+        <input id="foodKcal" type="number" placeholder="kcal" />
+      </div>
+      <button class="btn btn-black full-btn" onclick="addFood()">+ 음식 추가</button>
+    </section>
+
+    <!-- Exercise Section -->
+    <section class="section">
+      <div class="section-head">
+        <div class="section-title">🔥 한 운동 (직접 차감)</div>
+        <div class="section-sub blue" id="exSubtotal">−0 kcal</div>
+      </div>
+      <div class="item-list" id="exList"></div>
+
+      <div class="add-grid">
+        <input id="exName" type="text" placeholder="예: 고강도 스텝퍼 30분, 다리 운동" />
+        <input id="exKcal" type="number" placeholder="-kcal" />
+      </div>
+      <button class="btn btn-blue full-btn" onclick="addExercise()">− 운동 차감 추가</button>
+    </section>
+
+    <!-- Bridge to Pickle Chat -->
+    <section class="bridge-card">
+      <div class="bridge-title">💬 mew(피클) 채팅창과 바로 연결</div>
+      <div class="bridge-desc">
+        칼로리 모르는 음식·운동을 일단 대충 적어두고 아래 버튼을 누르면, 피클 채팅창에 그대로 붙여넣어 영양성분 검색 &amp; 마이너스 계산을 바로 시킬 수 있어요.
+      </div>
+      <button class="btn btn-blue full-btn" onclick="copyForPickle()">오늘 기록 복사해서 피클에게 보내기</button>
+    </section>
+  </div>
+
+  <div class="toast" id="toast">복사했어요! 피클 채팅창에 붙여넣어 주세요</div>
+
+  <script>
+    const GOAL = 1000;
+    const STORAGE_KEY = "chaeeun_diet_tracker_v1";
+
+    const DEFAULT_DATA = {
+      "2026-11-30": {
+        label: "11/30 (오늘)",
+        foods: [
+          { meal: "아침", name: "구운 계란 1개", kcal: 75, c: 0.5, p: 6, f: 5 },
+          { meal: "아침", name: "아메리카노 1잔", kcal: 5, c: 1, p: 0, f: 0 },
+          { meal: "아침", name: "연세 국산콩 검은콩 두유 190ml", kcal: 95, c: 9, p: 5, f: 4.2 },
+          { meal: "아침", name: "귤 1개", kcal: 40, c: 9, p: 0.6, f: 0.1 },
+          { meal: "점심", name: "고기 라비올리 (3인 소량 쉐어 추정)", kcal: 220, c: 18, p: 10, f: 11 },
+          { meal: "점심", name: "스테이크 (3인 소량 쉐어 추정)", kcal: 180, c: 2, p: 13, f: 13 },
+          { meal: "점심", name: "대광어 에피타이저 (3인 소량 쉐어 추정)", kcal: 70, c: 5, p: 5, f: 2 },
+          { meal: "간식/음료", name: "블루보틀 아이스 카페라떼 1잔", kcal: 151, c: 15, p: 7, f: 7 },
+          { meal: "간식/음료", name: "비타500 작은 병 1개 (100ml)", kcal: 50, c: 12, p: 0, f: 0 },
+          { meal: "간식/음료", name: "빈츠 황치즈 낱개 1개", kcal: 45, c: 5, p: 1, f: 2.4 }
+        ],
+        exercises: []
+      },
+      "2026-11-26": {
+        label: "11/26 (1일차)",
+        foods: [
+          { meal: "아침", name: "아몬드브리즈 + 에스프레소 2샷", kcal: 45, c: 2, p: 1, f: 3 },
+          { meal: "아침", name: "반숙란 1개", kcal: 75, c: 0.5, p: 6, f: 5 },
+          { meal: "점심", name: "쁘띠 스프링롤 8개", kcal: 360, c: 48, p: 12, f: 12 },
+          { meal: "간식/음료", name: "빈츠 황치즈 1개", kcal: 45, c: 5, p: 1, f: 2.4 },
+          { meal: "간식/음료", name: "랩노쉬 단백질쿠키 1/3 미만", kcal: 50, c: 5, p: 3, f: 2 }
+        ],
+        exercises: []
+      }
+    };
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_DATA);
+        return JSON.parse(raw);
+      } catch {
+        return structuredClone(DEFAULT_DATA);
+      }
+    }
+
+    let db = loadData();
+    let currentDate = Object.keys(db)[0];
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    }
+
+    function render() {
+      const dateBar = document.getElementById("dateBar");
+      dateBar.innerHTML = "";
+      Object.keys(db).forEach((key) => {
+        const btn = document.createElement("button");
+        btn.className = "date-btn" + (key === currentDate ? " active" : "");
+        btn.textContent = db[key].label || key;
+        btn.onclick = () => {
+          currentDate = key;
+          render();
+        };
+        dateBar.appendChild(btn);
+      });
+
+      const day = db[currentDate];
+      const intake = day.foods.reduce((s, x) => s + (Number(x.kcal) || 0), 0);
+      const burn = day.exercises.reduce((s, x) => s + (Number(x.kcal) || 0), 0);
+      const net = intake - burn;
+      const remain = GOAL - net;
+
+      const c = day.foods.reduce((s, x) => s + (Number(x.c) || 0), 0);
+      const p = day.foods.reduce((s, x) => s + (Number(x.p) || 0), 0);
+      const f = day.foods.reduce((s, x) => s + (Number(x.f) || 0), 0);
+
+      document.getElementById("netKcal").innerHTML = `${net.toLocaleString()}<span>kcal</span>`;
+      document.getElementById("intakeTotal").textContent = `+${intake.toLocaleString()}`;
+      document.getElementById("burnTotal").textContent = `-${burn.toLocaleString()}`;
+      document.getElementById("netTotal").textContent = `${net.toLocaleString()}`;
+      document.getElementById("foodSubtotal").textContent = `+${intake.toLocaleString()} kcal`;
+      document.getElementById("exSubtotal").textContent = `−${burn.toLocaleString()} kcal`;
+
+      const badge = document.getElementById("remainBadge");
+      badge.textContent = remain >= 0 ? `잔여 ${remain.toLocaleString()} kcal` : `${Math.abs(remain).toLocaleString()} kcal 초과`;
+
+      const pct = Math.max(0, Math.min(100, (net / GOAL) * 100));
+      document.getElementById("progressFill").style.width = `${pct}%`;
+
+      document.getElementById("macroC").textContent = `${Math.round(c)}g`;
+      document.getElementById("macroP").textContent = `${Math.round(p)}g`;
+      document.getElementById("macroF").textContent = `${Math.round(f)}g`;
+
+      const foodList = document.getElementById("foodList");
+      foodList.innerHTML = "";
+      day.foods.forEach((item, idx) => {
+        const row = document.createElement("div");
+        row.className = "item-row";
+        const macroText = (item.c || item.p || item.f)
+          ? ` · 탄 ${item.c || 0}g · 단 ${item.p || 0}g · 지 ${item.f || 0}g`
+          : "";
+        row.innerHTML = `
+          <div class="item-info">
+            <div class="item-name">${item.name}</div>
+            <div class="item-meta">${item.meal}${macroText}</div>
+          </div>
+          <div class="item-right">
+            <span class="kcal-badge">${item.kcal ? "+" + item.kcal + " kcal" : "계산 대기"}</span>
+            <button class="del-btn" onclick="delFood(${idx})" aria-label="삭제">×</button>
+          </div>
+        `;
+        foodList.appendChild(row);
+      });
+
+      const exList = document.getElementById("exList");
+      exList.innerHTML = "";
+      if (day.exercises.length === 0) {
+        exList.innerHTML = `<div class="item-row"><div class="item-meta">아직 기록된 운동이 없어요. 운동을 추가하면 위 순 칼로리에서 바로 차감돼요.</div></div>`;
+      } else {
+        day.exercises.forEach((item, idx) => {
+          const row = document.createElement("div");
+          row.className = "item-row exercise";
+          row.innerHTML = `
+            <div class="item-info">
+              <div class="item-name">${item.name}</div>
+              <div class="item-meta">직접 차감</div>
+            </div>
+            <div class="item-right">
+              <span class="kcal-badge minus">−${item.kcal || 0} kcal</span>
+              <button class="del-btn" onclick="delExercise(${idx})" aria-label="삭제">×</button>
+            </div>
+          `;
+          exList.appendChild(row);
+        });
+      }
+    }
+
+    function addFood() {
+      const meal = document.getElementById("foodMeal").value;
+      const name = document.getElementById("foodName").value.trim();
+      const kcalVal = document.getElementById("foodKcal").value.trim();
+      if (!name) return;
+      db[currentDate].foods.push({
+        meal,
+        name,
+        kcal: kcalVal ? Number(kcalVal) : 0,
+        c: 0, p: 0, f: 0
+      });
+      document.getElementById("foodName").value = "";
+      document.getElementById("foodKcal").value = "";
+      saveData();
+      render();
+    }
+
+    function addExercise() {
+      const name = document.getElementById("exName").value.trim();
+      const kcalVal = Math.abs(Number(document.getElementById("exKcal").value.trim()) || 0);
+      if (!name) return;
+      db[currentDate].exercises.push({ name, kcal: kcalVal });
+      document.getElementById("exName").value = "";
+      document.getElementById("exKcal").value = "";
+      saveData();
+      render();
+    }
+
+    function delFood(idx) {
+      db[currentDate].foods.splice(idx, 1);
+      saveData();
+      render();
+    }
+
+    function delExercise(idx) {
+      db[currentDate].exercises.splice(idx, 1);
+      saveData();
+      render();
+    }
+
+    function copyForPickle() {
+      const day = db[currentDate];
+      const foods = day.foods.map(f => `- [${f.meal}] ${f.name}${f.kcal ? ` (${f.kcal}kcal)` : " (영양성분 검색해줘)"}`).join("\n");
+      const exs = day.exercises.length
+        ? day.exercises.map(e => `- ${e.name}${e.kcal ? ` (-${e.kcal}kcal)` : " (소모량 계산해줘)"}`).join("\n")
+        : "- 없음";
+      const text = `[${currentDate} 식단·운동 계산해줘]\n음식:\n${foods}\n\n운동:\n${exs}`;
+      navigator.clipboard?.writeText(text);
+      const toast = document.getElementById("toast");
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 2200);
+    }
+
+    render();
+  </script>
+</body>
+</html>
