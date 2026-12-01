@@ -516,6 +516,7 @@
     const MIGRATION_V3_KEY = "chaeeun_diet_tracker_seed_v3";
     const MIGRATION_V4_KEY = "chaeeun_diet_tracker_seed_v4";
     const MIGRATION_V5_KEY = "chaeeun_diet_tracker_seed_v5";
+    const MIGRATION_V6_KEY = "chaeeun_diet_tracker_seed_v6";
 
     // 구버전 11/30 점심 기본값(3인 소량 쉐어 추정 220 / 180 / 70).
     // 점심 항목이 이 세 값 그대로일 때만 실제 섭취량으로 교체한다.
@@ -569,6 +570,21 @@
       kcal: 140
     };
 
+    // 1회성 마이그레이션(v6)용 12/1 빈츠 간식 + 저녁 걷기 5,999보 최종값
+    const SNACK_2026_12_01_V6 = {
+      meal: "간식/음료",
+      name: "빈츠 황치즈 낱개 1개",
+      kcal: 45,
+      c: 5,
+      p: 0.7,
+      f: 2.5
+    };
+    const STEPS_2026_12_01_V6 = {
+      id: "steps-2026-12-01",
+      name: "걷기 5,999보 (4.43km · 계단 10층)",
+      kcal: 168
+    };
+
     const DEFAULT_DATA = {
       "2026-12-01": {
         label: "12/1 (화)",
@@ -578,9 +594,10 @@
           { meal: "점심", name: "판다익스프레스 볼 (반반 볶음밥·차우멘 + 오렌지치킨) 2/3", kcal: 747, c: 100, p: 20, f: 30 },
           { meal: "점심", name: "제로콜라", kcal: 0, c: 0, p: 0, f: 0, known: true },
           { meal: "간식/음료", name: "백미당 우유 아이스크림", kcal: 168, c: 32.3, p: 3.4, f: 2.8 },
-          { meal: "간식/음료", name: "스타벅스 캐모마일 릴렉서 (그란데)", kcal: 170, c: 42, p: 0, f: 0 }
+          { meal: "간식/음료", name: "스타벅스 캐모마일 릴렉서 (그란데)", kcal: 170, c: 42, p: 0, f: 0 },
+          { meal: "간식/음료", name: "빈츠 황치즈 낱개 1개", kcal: 45, c: 5, p: 0.7, f: 2.5 }
         ],
-        exercises: [{ id: "steps-2026-12-01", name: "걷기 5,000보 (3.71km · 계단 9층)", kcal: 140 }]
+        exercises: [{ id: "steps-2026-12-01", name: "걷기 5,999보 (4.43km · 계단 10층)", kcal: 168 }]
       },
       "2026-11-30": {
         label: "11/30 (오늘)",
@@ -852,6 +869,64 @@
       return changed;
     }
 
+    // 1회성 마이그레이션(v6): 12/1 빈츠 황치즈 45kcal + 걷기 5,999보(168kcal) 반영
+    //  ① 12/1 간식에 빈츠가 없으면 추가
+    //  ② steps-2026-12-01을 5,999보(4.43km · 계단 10층) 168kcal로 갱신 (없으면 추가)
+    // 사용자가 직접 입력한 다른 항목과 다른 날짜는 그대로 둔다.
+    function migrateSeedV6(data) {
+      try {
+        if (localStorage.getItem(MIGRATION_V6_KEY)) return false;
+      } catch {
+        return false;
+      }
+      let changed = false;
+
+      if (!data["2026-12-01"]) {
+        if (DEFAULT_DATA["2026-12-01"]) {
+          data["2026-12-01"] = structuredClone(DEFAULT_DATA["2026-12-01"]);
+          changed = true;
+        }
+      } else {
+        const day = data["2026-12-01"];
+        if (!Array.isArray(day.foods)) day.foods = [];
+        if (!Array.isArray(day.exercises)) day.exercises = [];
+
+        // ① 빈츠
+        const hasBints = day.foods.some(
+          (x) => x && typeof x.name === "string" && x.name.indexOf("빈츠") !== -1
+        );
+        if (!hasBints) {
+          day.foods.push({ ...SNACK_2026_12_01_V6 });
+          changed = true;
+        }
+
+        // ② 걷기
+        const stepIdx = day.exercises.findIndex(
+          (x) =>
+            x &&
+            (x.id === STEPS_2026_12_01_V6.id ||
+              (typeof x.name === "string" && x.name.indexOf("5,000보") !== -1))
+        );
+        if (stepIdx !== -1) {
+          if (
+            Number(day.exercises[stepIdx].kcal) !== STEPS_2026_12_01_V6.kcal ||
+            day.exercises[stepIdx].name !== STEPS_2026_12_01_V6.name
+          ) {
+            day.exercises[stepIdx] = { ...day.exercises[stepIdx], ...STEPS_2026_12_01_V6 };
+            changed = true;
+          }
+        } else {
+          day.exercises.push({ ...STEPS_2026_12_01_V6 });
+          changed = true;
+        }
+      }
+
+      try {
+        localStorage.setItem(MIGRATION_V6_KEY, "1");
+      } catch {}
+      return changed;
+    }
+
     function loadData() {
       let data;
       try {
@@ -866,6 +941,7 @@
       if (migrateSeedV3(data)) changed = true;
       if (migrateSeedV4(data)) changed = true;
       if (migrateSeedV5(data)) changed = true;
+      if (migrateSeedV6(data)) changed = true;
       if (changed) {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
