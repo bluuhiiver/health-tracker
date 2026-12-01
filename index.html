@@ -514,6 +514,7 @@
     const SEED_MARKER_KEY = "chaeeun_diet_tracker_exseed_v1";
     const MIGRATION_KEY = "chaeeun_diet_tracker_seed_v2";
     const MIGRATION_V3_KEY = "chaeeun_diet_tracker_seed_v3";
+    const MIGRATION_V4_KEY = "chaeeun_diet_tracker_seed_v4";
 
     // 구버전 11/30 점심 기본값(3인 소량 쉐어 추정 220 / 180 / 70).
     // 점심 항목이 이 세 값 그대로일 때만 실제 섭취량으로 교체한다.
@@ -546,7 +547,21 @@
     const OLD_STEPS_2026_11_30_KCAL = 190;
     const STEPPER_2026_11_30 = { id: "stepper-2026-11-30", name: "고강도 스텝퍼 40분", kcal: 300 };
 
+    // 1회성 마이그레이션(v4)용 12/1 아침 기록 (바나나 + 아이스 아메리카노 = 100kcal)
+    const BREAKFAST_2026_12_01 = [
+      { meal: "아침", name: "바나나 1개", kcal: 95, c: 23, p: 1, f: 0.3 },
+      { meal: "아침", name: "아이스 아메리카노 1잔", kcal: 5, c: 1, p: 0, f: 0 }
+    ];
+
     const DEFAULT_DATA = {
+      "2026-12-01": {
+        label: "12/1 (화)",
+        foods: [
+          { meal: "아침", name: "바나나 1개", kcal: 95, c: 23, p: 1, f: 0.3 },
+          { meal: "아침", name: "아이스 아메리카노 1잔", kcal: 5, c: 1, p: 0, f: 0 }
+        ],
+        exercises: []
+      },
       "2026-11-30": {
         label: "11/30 (오늘)",
         foods: [
@@ -727,6 +742,42 @@
       return changed;
     }
 
+    // 1회성 마이그레이션(v4): 12/1 탭에 아침 기록 반영
+    //  ① 12/1 데이터가 없으면 기본값(아침 100kcal)으로 생성
+    //  ② 12/1이 있지만 먹은 음식이 비어 있으면 아침 항목만 추가 (운동·다른 날짜는 보존)
+    function migrateSeedV4(data) {
+      try {
+        if (localStorage.getItem(MIGRATION_V4_KEY)) return false;
+      } catch {
+        return false;
+      }
+      let changed = false;
+
+      if (!data["2026-12-01"]) {
+        if (DEFAULT_DATA["2026-12-01"]) {
+          data["2026-12-01"] = structuredClone(DEFAULT_DATA["2026-12-01"]);
+          changed = true;
+        }
+      } else {
+        const day = data["2026-12-01"];
+        if (!Array.isArray(day.foods)) {
+          day.foods = [];
+        }
+        if (!Array.isArray(day.exercises)) {
+          day.exercises = [];
+        }
+        if (day.foods.length === 0) {
+          BREAKFAST_2026_12_01.forEach((item) => day.foods.push({ ...item }));
+          changed = true;
+        }
+      }
+
+      try {
+        localStorage.setItem(MIGRATION_V4_KEY, "1");
+      } catch {}
+      return changed;
+    }
+
     function loadData() {
       let data;
       try {
@@ -739,6 +790,7 @@
       if (seedMissingExercises(data)) changed = true;
       if (migrateSeedV2(data)) changed = true;
       if (migrateSeedV3(data)) changed = true;
+      if (migrateSeedV4(data)) changed = true;
       if (changed) {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
