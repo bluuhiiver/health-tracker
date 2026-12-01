@@ -515,6 +515,7 @@
     const MIGRATION_KEY = "chaeeun_diet_tracker_seed_v2";
     const MIGRATION_V3_KEY = "chaeeun_diet_tracker_seed_v3";
     const MIGRATION_V4_KEY = "chaeeun_diet_tracker_seed_v4";
+    const MIGRATION_V5_KEY = "chaeeun_diet_tracker_seed_v5";
 
     // 구버전 11/30 점심 기본값(3인 소량 쉐어 추정 220 / 180 / 70).
     // 점심 항목이 이 세 값 그대로일 때만 실제 섭취량으로 교체한다.
@@ -553,14 +554,33 @@
       { meal: "아침", name: "아이스 아메리카노 1잔", kcal: 5, c: 1, p: 0, f: 0 }
     ];
 
+    // 1회성 마이그레이션(v5)용 12/1 점심·간식·걷기 기록
+    const LUNCH_2026_12_01 = [
+      { meal: "점심", name: "판다익스프레스 볼 (반반 볶음밥·차우멘 + 오렌지치킨) 2/3", kcal: 747, c: 100, p: 20, f: 30 },
+      { meal: "점심", name: "제로콜라", kcal: 0, c: 0, p: 0, f: 0, known: true }
+    ];
+    const SNACK_2026_12_01 = [
+      { meal: "간식/음료", name: "백미당 우유 아이스크림", kcal: 168, c: 32.3, p: 3.4, f: 2.8 },
+      { meal: "간식/음료", name: "스타벅스 캐모마일 릴렉서 (그란데)", kcal: 170, c: 42, p: 0, f: 0 }
+    ];
+    const STEPS_2026_12_01 = {
+      id: "steps-2026-12-01",
+      name: "걷기 5,000보 (3.71km · 계단 9층)",
+      kcal: 140
+    };
+
     const DEFAULT_DATA = {
       "2026-12-01": {
         label: "12/1 (화)",
         foods: [
           { meal: "아침", name: "바나나 1개", kcal: 95, c: 23, p: 1, f: 0.3 },
-          { meal: "아침", name: "아이스 아메리카노 1잔", kcal: 5, c: 1, p: 0, f: 0 }
+          { meal: "아침", name: "아이스 아메리카노 1잔", kcal: 5, c: 1, p: 0, f: 0 },
+          { meal: "점심", name: "판다익스프레스 볼 (반반 볶음밥·차우멘 + 오렌지치킨) 2/3", kcal: 747, c: 100, p: 20, f: 30 },
+          { meal: "점심", name: "제로콜라", kcal: 0, c: 0, p: 0, f: 0, known: true },
+          { meal: "간식/음료", name: "백미당 우유 아이스크림", kcal: 168, c: 32.3, p: 3.4, f: 2.8 },
+          { meal: "간식/음료", name: "스타벅스 캐모마일 릴렉서 (그란데)", kcal: 170, c: 42, p: 0, f: 0 }
         ],
-        exercises: []
+        exercises: [{ id: "steps-2026-12-01", name: "걷기 5,000보 (3.71km · 계단 9층)", kcal: 140 }]
       },
       "2026-11-30": {
         label: "11/30 (오늘)",
@@ -778,6 +798,60 @@
       return changed;
     }
 
+    // 1회성 마이그레이션(v5): 12/1 점심·간식·걷기 반영
+    //  ① 12/1 데이터가 없으면 기본값으로 생성
+    //  ② 점심이 비어 있으면 판다익스프레스 볼 2/3 + 제로콜라 추가
+    //  ③ 간식이 비어 있으면 백미당 아이스크림 + 캐모마일 릴렉서 추가
+    //  ④ steps-2026-12-01 걷기(140kcal)가 없으면 추가
+    // 사용자가 직접 입력한 항목과 다른 날짜는 그대로 둔다.
+    function migrateSeedV5(data) {
+      try {
+        if (localStorage.getItem(MIGRATION_V5_KEY)) return false;
+      } catch {
+        return false;
+      }
+      let changed = false;
+
+      if (!data["2026-12-01"]) {
+        if (DEFAULT_DATA["2026-12-01"]) {
+          data["2026-12-01"] = structuredClone(DEFAULT_DATA["2026-12-01"]);
+          changed = true;
+        }
+      } else {
+        const day = data["2026-12-01"];
+        if (!Array.isArray(day.foods)) day.foods = [];
+        if (!Array.isArray(day.exercises)) day.exercises = [];
+
+        // 점심
+        const hasLunch = day.foods.some((x) => x && x.meal === "점심");
+        if (!hasLunch) {
+          day.foods.push(...LUNCH_2026_12_01.map((item) => ({ ...item })));
+          changed = true;
+        }
+
+        // 간식
+        const hasSnack = day.foods.some((x) => x && x.meal === "간식/음료");
+        if (!hasSnack) {
+          day.foods.push(...SNACK_2026_12_01.map((item) => ({ ...item })));
+          changed = true;
+        }
+
+        // 걷기
+        const hasSteps = day.exercises.some(
+          (x) => x && (x.id === STEPS_2026_12_01.id || (typeof x.name === "string" && x.name.indexOf("5,000보") !== -1))
+        );
+        if (!hasSteps) {
+          day.exercises.push({ ...STEPS_2026_12_01 });
+          changed = true;
+        }
+      }
+
+      try {
+        localStorage.setItem(MIGRATION_V5_KEY, "1");
+      } catch {}
+      return changed;
+    }
+
     function loadData() {
       let data;
       try {
@@ -791,6 +865,7 @@
       if (migrateSeedV2(data)) changed = true;
       if (migrateSeedV3(data)) changed = true;
       if (migrateSeedV4(data)) changed = true;
+      if (migrateSeedV5(data)) changed = true;
       if (changed) {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -868,7 +943,7 @@
             <div class="item-meta">${item.meal}${macroText}</div>
           </div>
           <div class="item-right">
-            <span class="kcal-badge">${item.kcal ? "+" + item.kcal + " kcal" : "계산 대기"}</span>
+            <span class="kcal-badge">${item.kcal ? "+" + item.kcal + " kcal" : item.known ? "+0 kcal" : "계산 대기"}</span>
             <button class="del-btn" onclick="delFood(${idx})" aria-label="삭제">×</button>
           </div>
         `;
