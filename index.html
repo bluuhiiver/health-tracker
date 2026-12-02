@@ -518,6 +518,7 @@
     const MIGRATION_V5_KEY = "chaeeun_diet_tracker_seed_v5";
     const MIGRATION_V6_KEY = "chaeeun_diet_tracker_seed_v6";
     const MIGRATION_V7_KEY = "chaeeun_diet_tracker_seed_v7";
+    const MIGRATION_V8_KEY = "chaeeun_diet_tracker_seed_v8";
 
     // 구버전 11/30 점심 기본값(3인 소량 쉐어 추정 220 / 180 / 70).
     // 점심 항목이 이 세 값 그대로일 때만 실제 섭취량으로 교체한다.
@@ -598,7 +599,22 @@
       kcal: 212
     };
 
+    // 1회성 마이그레이션(v8)용 12/2 아침 기록 (아이스 아메리카노 1잔 5kcal)
+    const BREAKFAST_2026_12_02 = {
+      meal: "아침",
+      name: "아이스 아메리카노 1잔",
+      kcal: 5,
+      c: 1,
+      p: 0,
+      f: 0
+    };
+
     const DEFAULT_DATA = {
+      "2026-12-02": {
+        label: "12/2 (수)",
+        foods: [{ meal: "아침", name: "아이스 아메리카노 1잔", kcal: 5, c: 1, p: 0, f: 0 }],
+        exercises: []
+      },
       "2026-12-01": {
         label: "12/1 (화)",
         foods: [
@@ -1011,6 +1027,50 @@
       return changed;
     }
 
+    // 1회성 마이그레이션(v8): 12/2 탭 생성 + 아침 아이스 아메리카노 5kcal 반영
+    //  ① 12/2 데이터가 없으면 기본값(아침 5kcal)으로 생성
+    //  ② 12/2가 이미 있으면 아침 아이스 아메리카노 기록이 없을 때만 1건 추가 (중복 방지)
+    // 기존 날짜(11/26~12/1)와 사용자가 직접 입력한 항목은 그대로 둔다.
+    function migrateSeedV8(data) {
+      try {
+        if (localStorage.getItem(MIGRATION_V8_KEY)) return false;
+      } catch {
+        return false;
+      }
+      let changed = false;
+
+      if (!data["2026-12-02"]) {
+        data["2026-12-02"] = {
+          label: "12/2 (수)",
+          foods: [{ ...BREAKFAST_2026_12_02 }],
+          exercises: []
+        };
+        changed = true;
+      } else {
+        const day = data["2026-12-02"];
+        if (!Array.isArray(day.foods)) day.foods = [];
+        if (!Array.isArray(day.exercises)) day.exercises = [];
+        if (!day.label) day.label = "12/2 (수)";
+
+        const hasAme = day.foods.some(
+          (x) =>
+            x &&
+            x.meal === "아침" &&
+            typeof x.name === "string" &&
+            x.name.indexOf("아메리카노") !== -1
+        );
+        if (!hasAme) {
+          day.foods.push({ ...BREAKFAST_2026_12_02 });
+          changed = true;
+        }
+      }
+
+      try {
+        localStorage.setItem(MIGRATION_V8_KEY, "1");
+      } catch {}
+      return changed;
+    }
+
     function loadData() {
       let data;
       try {
@@ -1027,6 +1087,7 @@
       if (migrateSeedV5(data)) changed = true;
       if (migrateSeedV6(data)) changed = true;
       if (migrateSeedV7(data)) changed = true;
+      if (migrateSeedV8(data)) changed = true;
       if (changed) {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
