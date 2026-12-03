@@ -524,6 +524,7 @@
     const MIGRATION_V11_KEY = "chaeeun_diet_tracker_seed_v11";
     const MIGRATION_V12_KEY = "chaeeun_diet_tracker_seed_v12";
     const MIGRATION_V13_KEY = "chaeeun_diet_tracker_seed_v13";
+    const MIGRATION_V14_KEY = "chaeeun_diet_tracker_seed_v14";
 
     // 구버전 11/30 점심 기본값(3인 소량 쉐어 추정 220 / 180 / 70).
     // 점심 항목이 이 세 값 그대로일 때만 실제 섭취량으로 교체한다.
@@ -651,6 +652,13 @@
       { key: ["보쌈"], item: { meal: "점심", name: "세트 보쌈 8조각 + 보쌈김치", kcal: 380, c: 5, p: 27, f: 28 } },
       { key: ["캐모마일", "릴렉서"], item: { meal: "간식/음료", name: "스타벅스 아이스 캐모마일 릴렉서 (Tall)", kcal: 115, c: 29, p: 0, f: 0 } }
     ];
+
+    // 1회성 마이그레이션(v14)용 12/3 간식 기록 (CU 맛밤득템 1봉 80g = 157kcal)
+    // 12/3 누적: 905 + 157 = 1,062kcal (걷기 -125kcal 반영 시 순 937kcal, 잔여 63kcal)
+    const ADDITIONS_2026_12_03_V14 = [
+      { key: ["맛밤"], item: { meal: "간식/음료", name: "CU 맛밤득템 1봉 (80g)", kcal: 157, c: 34, p: 3, f: 1 } }
+    ];
+
     const STEPS_2026_12_03 = {
       id: "steps-2026-12-03",
       name: "걷기 4,487보 (2.93km)",
@@ -675,7 +683,8 @@
           { meal: "간식/음료", name: "구운계란 1개", kcal: 70, c: 0.5, p: 6, f: 5 },
           { meal: "점심", name: "주꾸미 칼국수 (쭈꾸미 위주 + 면 1/3)", kcal: 260, c: 33, p: 21, f: 2 },
           { meal: "점심", name: "세트 보쌈 8조각 + 보쌈김치", kcal: 380, c: 5, p: 27, f: 28 },
-          { meal: "간식/음료", name: "스타벅스 아이스 캐모마일 릴렉서 (Tall)", kcal: 115, c: 29, p: 0, f: 0 }
+          { meal: "간식/음료", name: "스타벅스 아이스 캐모마일 릴렉서 (Tall)", kcal: 115, c: 29, p: 0, f: 0 },
+          { meal: "간식/음료", name: "CU 맛밤득템 1봉 (80g)", kcal: 157, c: 34, p: 3, f: 1 }
         ],
         exercises: [
           { id: "steps-2026-12-03", name: "걷기 4,487보 (2.93km)", kcal: 125 }
@@ -1389,6 +1398,46 @@
       return changed;
     }
 
+    // 1회성 마이그레이션(v14): 12/3 간식 — CU 맛밤득템 1봉 (80g) 157kcal
+    //  이미 v13까지 저장된 브라우저에서도 이름 기준으로 중복 없이 1건만 추가한다.
+    //  기존 날짜와 사용자가 직접 입력한 항목은 그대로 둔다.
+    function migrateSeedV14(data) {
+      try {
+        if (localStorage.getItem(MIGRATION_V14_KEY)) return false;
+      } catch {
+        return false;
+      }
+      let changed = false;
+
+      if (!data["2026-12-03"]) {
+        data["2026-12-03"] = structuredClone(DEFAULT_DATA["2026-12-03"]);
+        changed = true;
+      } else {
+        const next = data["2026-12-03"];
+        if (!Array.isArray(next.foods)) next.foods = [];
+        if (!Array.isArray(next.exercises)) next.exercises = [];
+        if (!next.label) next.label = "12/3 (목)";
+
+        ADDITIONS_2026_12_03_V14.forEach(({ key, item }) => {
+          const exists = next.foods.some(
+            (x) =>
+              x &&
+              typeof x.name === "string" &&
+              key.every((k) => x.name.indexOf(k) !== -1)
+          );
+          if (!exists) {
+            next.foods.push({ ...item });
+            changed = true;
+          }
+        });
+      }
+
+      try {
+        localStorage.setItem(MIGRATION_V14_KEY, "1");
+      } catch {}
+      return changed;
+    }
+
     function loadData() {
       let data;
       try {
@@ -1411,6 +1460,7 @@
       if (migrateSeedV11(data)) changed = true;
       if (migrateSeedV12(data)) changed = true;
       if (migrateSeedV13(data)) changed = true;
+      if (migrateSeedV14(data)) changed = true;
       if (changed) {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
