@@ -522,6 +522,7 @@
     const MIGRATION_V9_KEY = "chaeeun_diet_tracker_seed_v9";
     const MIGRATION_V10_KEY = "chaeeun_diet_tracker_seed_v10";
     const MIGRATION_V11_KEY = "chaeeun_diet_tracker_seed_v11";
+    const MIGRATION_V12_KEY = "chaeeun_diet_tracker_seed_v12";
 
     // 구버전 11/30 점심 기본값(3인 소량 쉐어 추정 220 / 180 / 70).
     // 점심 항목이 이 세 값 그대로일 때만 실제 섭취량으로 교체한다.
@@ -636,6 +637,12 @@
       { meal: "간식/음료", name: "아몬드브리즈 초콜릿 190ml", kcal: 40, c: 2.4, p: 1.5, f: 3.3 }
     ];
 
+    // 1회성 마이그레이션(v12)용 12/3 간식 기록 (구운계란 1개 70kcal)
+    // 12/3 누적: 5 + 35 + 40 + 70 = 150kcal (잔여 850kcal)
+    const SNACK_2026_12_03_V12 = [
+      { meal: "간식/음료", name: "구운계란 1개", kcal: 70, c: 0.5, p: 6, f: 5 }
+    ];
+
     // 1회성 마이그레이션(v9)용 12/2 점심·간식 기록 (모모유부 유부초밥 + 귤 + 오후 아아메 + 갓비움)
     const ADDITIONS_2026_12_02_V9 = [
       { key: ["모모유부", "유부초밥"], item: { meal: "점심", name: "모모유부(IFC L1) 쁘띠 유부초밥 8개 (추정)", kcal: 600, c: 96, p: 18, f: 16 } },
@@ -650,7 +657,8 @@
         foods: [
           { meal: "아침", name: "아이스 아메리카노 1잔", kcal: 5, c: 1, p: 0, f: 0 },
           { meal: "아침", name: "작은 귤 1개", kcal: 35, c: 9, p: 0.7, f: 0 },
-          { meal: "간식/음료", name: "아몬드브리즈 초콜릿 190ml", kcal: 40, c: 2.4, p: 1.5, f: 3.3 }
+          { meal: "간식/음료", name: "아몬드브리즈 초콜릿 190ml", kcal: 40, c: 2.4, p: 1.5, f: 3.3 },
+          { meal: "간식/음료", name: "구운계란 1개", kcal: 70, c: 0.5, p: 6, f: 5 }
         ],
         exercises: []
       },
@@ -1273,6 +1281,42 @@
       return changed;
     }
 
+    // 1회성 마이그레이션(v12): 12/3 간식 — 구운계란 1개 70kcal
+    //  이미 v11까지 저장된 브라우저에서도 이름 기준으로 중복 없이 추가한다.
+    //  기존 날짜와 사용자가 직접 입력한 항목은 그대로 둔다.
+    function migrateSeedV12(data) {
+      try {
+        if (localStorage.getItem(MIGRATION_V12_KEY)) return false;
+      } catch {
+        return false;
+      }
+      let changed = false;
+
+      if (!data["2026-12-03"]) {
+        data["2026-12-03"] = structuredClone(DEFAULT_DATA["2026-12-03"]);
+        changed = true;
+      } else {
+        const next = data["2026-12-03"];
+        if (!Array.isArray(next.foods)) next.foods = [];
+        if (!Array.isArray(next.exercises)) next.exercises = [];
+        if (!next.label) next.label = "12/3 (목)";
+        SNACK_2026_12_03_V12.forEach((item) => {
+          const exists = next.foods.some(
+            (x) => x && typeof x.name === "string" && x.name === item.name
+          );
+          if (!exists) {
+            next.foods.push({ ...item });
+            changed = true;
+          }
+        });
+      }
+
+      try {
+        localStorage.setItem(MIGRATION_V12_KEY, "1");
+      } catch {}
+      return changed;
+    }
+
     function loadData() {
       let data;
       try {
@@ -1293,6 +1337,7 @@
       if (migrateSeedV9(data)) changed = true;
       if (migrateSeedV10(data)) changed = true;
       if (migrateSeedV11(data)) changed = true;
+      if (migrateSeedV12(data)) changed = true;
       if (changed) {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
