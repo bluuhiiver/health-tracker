@@ -520,6 +520,7 @@
     const MIGRATION_V7_KEY = "chaeeun_diet_tracker_seed_v7";
     const MIGRATION_V8_KEY = "chaeeun_diet_tracker_seed_v8";
     const MIGRATION_V9_KEY = "chaeeun_diet_tracker_seed_v9";
+    const MIGRATION_V10_KEY = "chaeeun_diet_tracker_seed_v10";
 
     // 구버전 11/30 점심 기본값(3인 소량 쉐어 추정 220 / 180 / 70).
     // 점심 항목이 이 세 값 그대로일 때만 실제 섭취량으로 교체한다.
@@ -610,6 +611,24 @@
       f: 0
     };
 
+    // 1회성 마이그레이션(v10)용 12/2 최종 정산(저녁 국물닭발·뚝배기 계란찜·말차라떼) + 걷기 6,847보
+    const ADDITIONS_2026_12_02_V10 = [
+      { key: ["닭발"], item: { meal: "저녁", name: "국물닭발 (1인분 추정)", kcal: 320, c: 15, p: 32, f: 14 } },
+      { key: ["계란찜"], item: { meal: "저녁", name: "뚝배기 계란찜 (1인분)", kcal: 145, c: 4, p: 10, f: 9 } },
+      { key: ["말차"], item: { meal: "간식/음료", name: "말차라떼 1잔", kcal: 205, c: 22, p: 9, f: 9 } }
+    ];
+    const STEPS_2026_12_02 = {
+      id: "steps-2026-12-02",
+      name: "걷기 6,847보 (4.80km · 계단 9층)",
+      kcal: 190
+    };
+
+    // 1회성 마이그레이션(v10)용 12/3 아침 기록 (아이스 아메리카노 5 + 작은 귤 35 = 40kcal)
+    const BREAKFAST_2026_12_03 = [
+      { meal: "아침", name: "아이스 아메리카노 1잔", kcal: 5, c: 1, p: 0, f: 0 },
+      { meal: "아침", name: "작은 귤 1개", kcal: 35, c: 9, p: 0.7, f: 0 }
+    ];
+
     // 1회성 마이그레이션(v9)용 12/2 점심·간식 기록 (모모유부 유부초밥 + 귤 + 오후 아아메 + 갓비움)
     const ADDITIONS_2026_12_02_V9 = [
       { key: ["모모유부", "유부초밥"], item: { meal: "점심", name: "모모유부(IFC L1) 쁘띠 유부초밥 8개 (추정)", kcal: 600, c: 96, p: 18, f: 16 } },
@@ -619,6 +638,14 @@
     ];
 
     const DEFAULT_DATA = {
+      "2026-12-03": {
+        label: "12/3 (목)",
+        foods: [
+          { meal: "아침", name: "아이스 아메리카노 1잔", kcal: 5, c: 1, p: 0, f: 0 },
+          { meal: "아침", name: "작은 귤 1개", kcal: 35, c: 9, p: 0.7, f: 0 }
+        ],
+        exercises: []
+      },
       "2026-12-02": {
         label: "12/2 (수)",
         foods: [
@@ -626,9 +653,14 @@
           { meal: "점심", name: "모모유부(IFC L1) 쁘띠 유부초밥 8개 (추정)", kcal: 600, c: 96, p: 18, f: 16 },
           { meal: "간식/음료", name: "귤 1개", kcal: 40, c: 10, p: 1, f: 0 },
           { meal: "간식/음료", name: "아이스 아메리카노 1잔 (오후)", kcal: 5, c: 1, p: 0, f: 0 },
-          { meal: "간식/음료", name: "갓비움 애플민트 (230ml)", kcal: 100, c: 41, p: 0, f: 0 }
+          { meal: "간식/음료", name: "갓비움 애플민트 (230ml)", kcal: 100, c: 41, p: 0, f: 0 },
+          { meal: "저녁", name: "국물닭발 (1인분 추정)", kcal: 320, c: 15, p: 32, f: 14 },
+          { meal: "저녁", name: "뚝배기 계란찜 (1인분)", kcal: 145, c: 4, p: 10, f: 9 },
+          { meal: "간식/음료", name: "말차라떼 1잔", kcal: 205, c: 22, p: 9, f: 9 }
         ],
-        exercises: []
+        exercises: [
+          { id: "steps-2026-12-02", name: "걷기 6,847보 (4.80km · 계단 9층)", kcal: 190 }
+        ]
       },
       "2026-12-01": {
         label: "12/1 (화)",
@@ -1126,6 +1158,77 @@
       return changed;
     }
 
+    // 1회성 마이그레이션(v10): 12/2 최종 정산 — 저녁·음료 3건 + 걷기 6,847보, 12/3 아침 2건
+    //  이름 기준으로 이미 있으면 건너뛰어 중복을 막고, 플래그를 세워 재시드하지 않는다.
+    // 기존 날짜(11/26~12/1)와 사용자가 직접 입력한 항목은 그대로 둔다.
+    function migrateSeedV10(data) {
+      try {
+        if (localStorage.getItem(MIGRATION_V10_KEY)) return false;
+      } catch {
+        return false;
+      }
+      let changed = false;
+
+      if (!data["2026-12-02"]) {
+        data["2026-12-02"] = structuredClone(DEFAULT_DATA["2026-12-02"]);
+        changed = true;
+      }
+
+      const day = data["2026-12-02"];
+      if (!Array.isArray(day.foods)) day.foods = [];
+      if (!Array.isArray(day.exercises)) day.exercises = [];
+      if (!day.label) day.label = "12/2 (수)";
+
+      ADDITIONS_2026_12_02_V10.forEach(({ key, item }) => {
+        const exists = day.foods.some(
+          (x) =>
+            x &&
+            typeof x.name === "string" &&
+            key.every((k) => x.name.indexOf(k) !== -1)
+        );
+        if (!exists) {
+          day.foods.push({ ...item });
+          changed = true;
+        }
+      });
+
+      const hasSteps = day.exercises.some(
+        (x) =>
+          x &&
+          typeof x.name === "string" &&
+          (x.id === STEPS_2026_12_02.id || x.name.indexOf("걷기") !== -1)
+      );
+      if (!hasSteps) {
+        day.exercises.push({ ...STEPS_2026_12_02 });
+        changed = true;
+      }
+
+      // 12/3 탭: 없으면 만들고, 이미 있으면 아침 2건만 이름 기준으로 보충
+      if (!data["2026-12-03"]) {
+        data["2026-12-03"] = structuredClone(DEFAULT_DATA["2026-12-03"]);
+        changed = true;
+      } else {
+        const next = data["2026-12-03"];
+        if (!Array.isArray(next.foods)) next.foods = [];
+        if (!Array.isArray(next.exercises)) next.exercises = [];
+        if (!next.label) next.label = "12/3 (목)";
+        BREAKFAST_2026_12_03.forEach((item) => {
+          const exists = next.foods.some(
+            (x) => x && typeof x.name === "string" && x.name === item.name
+          );
+          if (!exists) {
+            next.foods.push({ ...item });
+            changed = true;
+          }
+        });
+      }
+
+      try {
+        localStorage.setItem(MIGRATION_V10_KEY, "1");
+      } catch {}
+      return changed;
+    }
+
     function loadData() {
       let data;
       try {
@@ -1144,6 +1247,7 @@
       if (migrateSeedV7(data)) changed = true;
       if (migrateSeedV8(data)) changed = true;
       if (migrateSeedV9(data)) changed = true;
+      if (migrateSeedV10(data)) changed = true;
       if (changed) {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
