@@ -528,6 +528,7 @@
     const MIGRATION_V15_KEY = "chaeeun_diet_tracker_seed_v15";
     const MIGRATION_V16_KEY = "chaeeun_diet_tracker_seed_v16";
     const MIGRATION_V17_KEY = "chaeeun_diet_tracker_seed_v17";
+    const MIGRATION_V18_KEY = "chaeeun_diet_tracker_seed_v18";
 
     // 구버전 11/30 점심 기본값(3인 소량 쉐어 추정 220 / 180 / 70).
     // 점심 항목이 이 세 값 그대로일 때만 실제 섭취량으로 교체한다.
@@ -712,6 +713,20 @@
       { key: ["카페라떼"], item: { meal: "간식/음료", name: "아이스 카페라떼 (오전)", kcal: 110, c: 9, p: 6, f: 5 } }
     ];
 
+    // 1회성 마이그레이션(v18)용 12/4 오후 귤 1개 (40kcal)
+    // 12/4 누적: 984 + 40 = 1,024kcal (탄 119+10 / 단 30.5+0.7 / 지 42.5+0.2)
+    // 걷기 3,711보(-104kcal) 반영 시 순 920kcal, 잔여 80kcal
+    const ADDITIONS_2026_12_04_V18 = [
+      { key: ["귤"], item: { meal: "간식/음료", name: "귤 1개 (오후)", kcal: 40, c: 10, p: 0.7, f: 0.2 } }
+    ];
+
+    // 1회성 마이그레이션(v18)용 12/4 걷기 (18:00 기준 3,711보 = 2.45km · 계단 5층, -104kcal)
+    const STEPS_2026_12_04_V18 = {
+      id: "steps-2026-12-04",
+      name: "걷기 3,711보 (2.45km · 계단 5층)",
+      kcal: 104
+    };
+
     // 1회성 마이그레이션(v9)용 12/2 점심·간식 기록 (모모유부 유부초밥 + 귤 + 오후 아아메 + 갓비움)
     const ADDITIONS_2026_12_02_V9 = [
       { key: ["모모유부", "유부초밥"], item: { meal: "점심", name: "모모유부(IFC L1) 쁘띠 유부초밥 8개 (추정)", kcal: 600, c: 96, p: 18, f: 16 } },
@@ -747,10 +762,11 @@
           { meal: "점심", name: "맥도날드 맥스파이시 상하이버거 (밑에 빵 제외)", kcal: 458, c: 34, p: 20, f: 27 },
           { meal: "점심", name: "맥도날드 후렌치 후라이 M (2/3)", kcal: 216, c: 29, p: 3, f: 10 },
           { meal: "간식/음료", name: "코카콜라 제로", kcal: 0, c: 0, p: 0, f: 0, known: true },
-          { meal: "간식/음료", name: "아메리칸 트레일러 트리플 비타민 XL", kcal: 200, c: 47, p: 1.5, f: 0.5 }
+          { meal: "간식/음료", name: "아메리칸 트레일러 트리플 비타민 XL", kcal: 200, c: 47, p: 1.5, f: 0.5 },
+          { meal: "간식/음료", name: "귤 1개 (오후)", kcal: 40, c: 10, p: 0.7, f: 0.2 }
         ],
         exercises: [
-          { id: "steps-2026-12-04", name: "걷기 3,334보 (2.18km · 계단 5층)", kcal: 93 }
+          { id: "steps-2026-12-04", name: "걷기 3,711보 (2.45km · 계단 5층)", kcal: 104 }
         ]
       },
       "2026-12-02": {
@@ -1674,6 +1690,73 @@
       return changed;
     }
 
+    // 1회성 마이그레이션(v18): 12/4 오후 귤 1개(40kcal) 추가 + 걷기 3,334보(-93) → 3,711보(-104) 갱신
+    //  이미 v17까지 저장된 브라우저에서도 이름 기준으로 중복 없이 1건만 추가하고,
+    //  12/4 걷기는 v16이 넣은 3,334보 기록만 3,711보로 교체한다(사용자가 직접 넣은 걷기·다른 항목은 그대로 둔다).
+    //  기존 날짜(11/26~12/3)와 사용자가 직접 입력한 항목은 그대로 둔다.
+    function migrateSeedV18(data) {
+      try {
+        if (localStorage.getItem(MIGRATION_V18_KEY)) return false;
+      } catch {
+        return false;
+      }
+      let changed = false;
+
+      if (!data["2026-12-04"]) {
+        data["2026-12-04"] = structuredClone(DEFAULT_DATA["2026-12-04"]);
+        changed = true;
+      } else {
+        const next = data["2026-12-04"];
+        if (!Array.isArray(next.foods)) next.foods = [];
+        if (!Array.isArray(next.exercises)) next.exercises = [];
+        if (!next.label) next.label = "12/4 (금)";
+
+        ADDITIONS_2026_12_04_V18.forEach(({ key, item }) => {
+          const exists = next.foods.some(
+            (x) =>
+              x &&
+              typeof x.name === "string" &&
+              key.every((k) => x.name.indexOf(k) !== -1)
+          );
+          if (!exists) {
+            next.foods.push({ ...item });
+            changed = true;
+          }
+        });
+
+        const stepIdx = next.exercises.findIndex(
+          (x) =>
+            x &&
+            (x.id === STEPS_2026_12_04_V18.id ||
+              (typeof x.name === "string" &&
+                (x.name.indexOf("3,334") !== -1 || x.name.indexOf("3334") !== -1)))
+        );
+        if (stepIdx !== -1) {
+          // v16까지 들어 있던 3,334보 기록만 오늘 값으로 교체한다.
+          if (
+            Number(next.exercises[stepIdx].kcal) !== STEPS_2026_12_04_V18.kcal ||
+            next.exercises[stepIdx].name !== STEPS_2026_12_04_V18.name
+          ) {
+            next.exercises[stepIdx] = { ...next.exercises[stepIdx], ...STEPS_2026_12_04_V18 };
+            changed = true;
+          }
+        } else {
+          const hasWalking = next.exercises.some(
+            (x) => x && typeof x.name === "string" && x.name.indexOf("걷기") !== -1
+          );
+          if (!hasWalking) {
+            next.exercises.push({ ...STEPS_2026_12_04_V18 });
+            changed = true;
+          }
+        }
+      }
+
+      try {
+        localStorage.setItem(MIGRATION_V18_KEY, "1");
+      } catch {}
+      return changed;
+    }
+
     function loadData() {
       let data;
       try {
@@ -1700,6 +1783,7 @@
       if (migrateSeedV15(data)) changed = true;
       if (migrateSeedV16(data)) changed = true;
       if (migrateSeedV17(data)) changed = true;
+      if (migrateSeedV18(data)) changed = true;
       if (changed) {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
