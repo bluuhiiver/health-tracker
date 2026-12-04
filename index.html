@@ -527,6 +527,7 @@
     const MIGRATION_V14_KEY = "chaeeun_diet_tracker_seed_v14";
     const MIGRATION_V15_KEY = "chaeeun_diet_tracker_seed_v15";
     const MIGRATION_V16_KEY = "chaeeun_diet_tracker_seed_v16";
+    const MIGRATION_V17_KEY = "chaeeun_diet_tracker_seed_v17";
 
     // 구버전 11/30 점심 기본값(3인 소량 쉐어 추정 220 / 180 / 70).
     // 점심 항목이 이 세 값 그대로일 때만 실제 섭취량으로 교체한다.
@@ -705,6 +706,12 @@
       kcal: 93
     };
 
+    // 1회성 마이그레이션(v17)용 12/4 오전 아이스 카페라떼 1잔 (110kcal)
+    // 12/4 누적: 874 + 110 = 984kcal (탄 110+9 / 단 24.5+6 / 지 37.5+5) → 걷기 -93kcal 반영 시 순 891kcal, 잔여 109kcal
+    const ADDITIONS_2026_12_04_V17 = [
+      { key: ["카페라떼"], item: { meal: "간식/음료", name: "아이스 카페라떼 (오전)", kcal: 110, c: 9, p: 6, f: 5 } }
+    ];
+
     // 1회성 마이그레이션(v9)용 12/2 점심·간식 기록 (모모유부 유부초밥 + 귤 + 오후 아아메 + 갓비움)
     const ADDITIONS_2026_12_02_V9 = [
       { key: ["모모유부", "유부초밥"], item: { meal: "점심", name: "모모유부(IFC L1) 쁘띠 유부초밥 8개 (추정)", kcal: 600, c: 96, p: 18, f: 16 } },
@@ -736,6 +743,7 @@
       "2026-12-04": {
         label: "12/4 (금)",
         foods: [
+          { meal: "간식/음료", name: "아이스 카페라떼 (오전)", kcal: 110, c: 9, p: 6, f: 5 },
           { meal: "점심", name: "맥도날드 맥스파이시 상하이버거 (밑에 빵 제외)", kcal: 458, c: 34, p: 20, f: 27 },
           { meal: "점심", name: "맥도날드 후렌치 후라이 M (2/3)", kcal: 216, c: 29, p: 3, f: 10 },
           { meal: "간식/음료", name: "코카콜라 제로", kcal: 0, c: 0, p: 0, f: 0, known: true },
@@ -1626,6 +1634,46 @@
       return changed;
     }
 
+    // 1회성 마이그레이션(v17): 12/4 오전 아이스 카페라떼 1잔(110kcal)
+    //  이미 v16까지 저장된 브라우저에서도 이름 기준으로 중복 없이 1건만 추가한다.
+    //  걷기·이전 날짜·사용자가 직접 입력한 항목은 그대로 둔다.
+    function migrateSeedV17(data) {
+      try {
+        if (localStorage.getItem(MIGRATION_V17_KEY)) return false;
+      } catch {
+        return false;
+      }
+      let changed = false;
+
+      if (!data["2026-12-04"]) {
+        data["2026-12-04"] = structuredClone(DEFAULT_DATA["2026-12-04"]);
+        changed = true;
+      } else {
+        const next = data["2026-12-04"];
+        if (!Array.isArray(next.foods)) next.foods = [];
+        if (!Array.isArray(next.exercises)) next.exercises = [];
+        if (!next.label) next.label = "12/4 (금)";
+
+        ADDITIONS_2026_12_04_V17.forEach(({ key, item }) => {
+          const exists = next.foods.some(
+            (x) =>
+              x &&
+              typeof x.name === "string" &&
+              key.every((k) => x.name.indexOf(k) !== -1)
+          );
+          if (!exists) {
+            next.foods.push({ ...item });
+            changed = true;
+          }
+        });
+      }
+
+      try {
+        localStorage.setItem(MIGRATION_V17_KEY, "1");
+      } catch {}
+      return changed;
+    }
+
     function loadData() {
       let data;
       try {
@@ -1651,6 +1699,7 @@
       if (migrateSeedV14(data)) changed = true;
       if (migrateSeedV15(data)) changed = true;
       if (migrateSeedV16(data)) changed = true;
+      if (migrateSeedV17(data)) changed = true;
       if (changed) {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
