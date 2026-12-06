@@ -529,6 +529,7 @@
     const MIGRATION_V16_KEY = "chaeeun_diet_tracker_seed_v16";
     const MIGRATION_V17_KEY = "chaeeun_diet_tracker_seed_v17";
     const MIGRATION_V18_KEY = "chaeeun_diet_tracker_seed_v18";
+    const MIGRATION_V19_KEY = "chaeeun_diet_tracker_seed_v19";
 
     // 구버전 11/30 점심 기본값(3인 소량 쉐어 추정 220 / 180 / 70).
     // 점심 항목이 이 세 값 그대로일 때만 실제 섭취량으로 교체한다.
@@ -727,6 +728,40 @@
       kcal: 104
     };
 
+    // 1회성 마이그레이션(v19)용 12/4 하루 최종 걷기 (6,211보 = 4.17km · 계단 상승 11층 / 하강 15층, -174kcal)
+    // 12/4 누적: 섭취 1,024kcal − 174 = 순 850kcal, 잔여 150kcal
+    const STEPS_2026_12_04_V19 = {
+      id: "steps-2026-12-04",
+      name: "걷기 6,211보 (4.17km · 계단 상승 11층 / 하강 15층)",
+      kcal: 174
+    };
+
+    // 1회성 마이그레이션(v19)용 12/5 (이사 당일 오후 4시 ~ 새벽 3시) 기록
+    // 섭취 1,629kcal (탄 202.0 / 단 50.3 / 지 69.1) − 걷기 115 = 순 1,514kcal (목표 대비 +514kcal)
+    const FOODS_2026_12_05_V19 = [
+      { key: ["로제", "오리지널"], item: { meal: "저녁", name: "동대문엽기떡볶이 로제 오리지널 (떡 8개 · 오뎅 3개, 소스 포함)", kcal: 490, c: 72, p: 17, f: 15 } },
+      { key: ["야채튀김"], item: { meal: "저녁", name: "엽떡 야채튀김 1개 (모듬튀김 중)", kcal: 160, c: 19, p: 3, f: 8 } },
+      { key: ["주먹김밥"], item: { meal: "저녁", name: "엽떡 주먹김밥 1/3", kcal: 188, c: 34.5, p: 4.8, f: 3.1 } },
+      { key: ["맥스파이시", "새벽"], item: { meal: "야식", name: "맥도날드 맥스파이시 상하이버거 (밑에 빵 제외) · 새벽 3시", kcal: 458, c: 34, p: 20, f: 27 } },
+      { key: ["후렌치", "새벽"], item: { meal: "야식", name: "맥도날드 후렌치 후라이 M 1/3 · 새벽 3시", kcal: 108, c: 14.5, p: 1.5, f: 5 } },
+      { key: ["포키"], item: { meal: "야식", name: "해태 포키 극세 1갑 (44g 전체) · 새벽", kcal: 225, c: 28, p: 4, f: 11 } },
+      { key: ["제로콜라"], item: { meal: "야식", name: "제로콜라 (평소처럼 0kcal 가정)", kcal: 0, c: 0, p: 0, f: 0, known: true } }
+    ];
+
+    // 1회성 마이그레이션(v19)용 12/5 걷기 (4,096보 = 2.66km, -115kcal / 17시간 이사 노동은 별도)
+    const STEPS_2026_12_05_V19 = {
+      id: "steps-2026-12-05",
+      name: "걷기 4,096보 (2.66km) · 17시간 이사 노동 별도",
+      kcal: 115
+    };
+
+    // 1회성 마이그레이션(v19)용 12/6 (아직 섭취 기록 없음) + 걷기 1,978보 (17:25 기준)
+    const STEPS_2026_12_06_V19 = {
+      id: "steps-2026-12-06",
+      name: "걷기 1,978보 (1.38km · 계단 하강 16층)",
+      kcal: 55
+    };
+
     // 1회성 마이그레이션(v9)용 12/2 점심·간식 기록 (모모유부 유부초밥 + 귤 + 오후 아아메 + 갓비움)
     const ADDITIONS_2026_12_02_V9 = [
       { key: ["모모유부", "유부초밥"], item: { meal: "점심", name: "모모유부(IFC L1) 쁘띠 유부초밥 8개 (추정)", kcal: 600, c: 96, p: 18, f: 16 } },
@@ -736,6 +771,28 @@
     ];
 
     const DEFAULT_DATA = {
+      "2026-12-06": {
+        label: "12/6 (일, D-4)",
+        foods: [],
+        exercises: [
+          { id: "steps-2026-12-06", name: "걷기 1,978보 (1.38km · 계단 하강 16층)", kcal: 55 }
+        ]
+      },
+      "2026-12-05": {
+        label: "12/5 (토, D-5)",
+        foods: [
+          { meal: "저녁", name: "동대문엽기떡볶이 로제 오리지널 (떡 8개 · 오뎅 3개, 소스 포함)", kcal: 490, c: 72, p: 17, f: 15 },
+          { meal: "저녁", name: "엽떡 야채튀김 1개 (모듬튀김 중)", kcal: 160, c: 19, p: 3, f: 8 },
+          { meal: "저녁", name: "엽떡 주먹김밥 1/3", kcal: 188, c: 34.5, p: 4.8, f: 3.1 },
+          { meal: "야식", name: "맥도날드 맥스파이시 상하이버거 (밑에 빵 제외) · 새벽 3시", kcal: 458, c: 34, p: 20, f: 27 },
+          { meal: "야식", name: "맥도날드 후렌치 후라이 M 1/3 · 새벽 3시", kcal: 108, c: 14.5, p: 1.5, f: 5 },
+          { meal: "야식", name: "해태 포키 극세 1갑 (44g 전체) · 새벽", kcal: 225, c: 28, p: 4, f: 11 },
+          { meal: "야식", name: "제로콜라 (평소처럼 0kcal 가정)", kcal: 0, c: 0, p: 0, f: 0, known: true }
+        ],
+        exercises: [
+          { id: "steps-2026-12-05", name: "걷기 4,096보 (2.66km) · 17시간 이사 노동 별도", kcal: 115 }
+        ]
+      },
       "2026-12-03": {
         label: "12/3 (목)",
         foods: [
@@ -756,7 +813,7 @@
         ]
       },
       "2026-12-04": {
-        label: "12/4 (금)",
+        label: "12/4 (금, D-6)",
         foods: [
           { meal: "간식/음료", name: "아이스 카페라떼 (오전)", kcal: 110, c: 9, p: 6, f: 5 },
           { meal: "점심", name: "맥도날드 맥스파이시 상하이버거 (밑에 빵 제외)", kcal: 458, c: 34, p: 20, f: 27 },
@@ -766,7 +823,7 @@
           { meal: "간식/음료", name: "귤 1개 (오후)", kcal: 40, c: 10, p: 0.7, f: 0.2 }
         ],
         exercises: [
-          { id: "steps-2026-12-04", name: "걷기 3,711보 (2.45km · 계단 5층)", kcal: 104 }
+          { id: "steps-2026-12-04", name: "걷기 6,211보 (4.17km · 계단 상승 11층 / 하강 15층)", kcal: 174 }
         ]
       },
       "2026-12-02": {
@@ -1757,6 +1814,136 @@
       return changed;
     }
 
+    // 1회성 마이그레이션(v19): ① 12/4 걷기를 하루 최종 6,211보(-174kcal)로 교체,
+    //  ② 12/5(이사 당일)·12/6 탭을 만들고 기록을 채운다.
+    //  이미 v18까지 저장된 브라우저에서도 이름 기준으로 중복 없이 넣고,
+    //  사용자가 직접 추가·수정한 항목·운동은 그대로 둔다.
+    function migrateSeedV19(data) {
+      try {
+        if (localStorage.getItem(MIGRATION_V19_KEY)) return false;
+      } catch {
+        return false;
+      }
+      let changed = false;
+      const hasWalking = (day) =>
+        (day.exercises || []).some(
+          (x) => x && typeof x.name === "string" && x.name.indexOf("걷기") !== -1
+        );
+
+      // ① 12/4 하루 최종 걷기
+      const d4 = data["2026-12-04"];
+      if (d4) {
+        if (!Array.isArray(d4.foods)) d4.foods = [];
+        if (!Array.isArray(d4.exercises)) d4.exercises = [];
+        if (!d4.label || d4.label === "12/4 (금)") {
+          d4.label = "12/4 (금, D-6)";
+          changed = true;
+        }
+        const idx4 = d4.exercises.findIndex(
+          (x) =>
+            x &&
+            (x.id === STEPS_2026_12_04_V19.id ||
+              (typeof x.name === "string" && x.name.indexOf("3,711") !== -1))
+        );
+        if (idx4 !== -1) {
+          const cur = d4.exercises[idx4];
+          if (
+            Number(cur.kcal) !== STEPS_2026_12_04_V19.kcal ||
+            cur.name !== STEPS_2026_12_04_V19.name
+          ) {
+            d4.exercises[idx4] = { ...cur, ...STEPS_2026_12_04_V19 };
+            changed = true;
+          }
+        } else if (!hasWalking(d4)) {
+          d4.exercises.push({ ...STEPS_2026_12_04_V19 });
+          changed = true;
+        }
+      }
+
+      // ② 12/5 이사 당일
+      if (!data["2026-12-05"]) {
+        data["2026-12-05"] = structuredClone(DEFAULT_DATA["2026-12-05"]);
+        changed = true;
+      } else {
+        const d5 = data["2026-12-05"];
+        if (!Array.isArray(d5.foods)) d5.foods = [];
+        if (!Array.isArray(d5.exercises)) d5.exercises = [];
+        if (!d5.label) {
+          d5.label = "12/5 (토, D-5)";
+          changed = true;
+        }
+        FOODS_2026_12_05_V19.forEach(({ key, item }) => {
+          const exists = d5.foods.some(
+            (x) =>
+              x &&
+              typeof x.name === "string" &&
+              key.every((k) => x.name.indexOf(k) !== -1)
+          );
+          if (!exists) {
+            d5.foods.push({ ...item });
+            changed = true;
+          }
+        });
+        const idx5 = d5.exercises.findIndex(
+          (x) =>
+            x &&
+            (x.id === STEPS_2026_12_05_V19.id ||
+              (typeof x.name === "string" && x.name.indexOf("4,096") !== -1))
+        );
+        if (idx5 !== -1) {
+          const cur = d5.exercises[idx5];
+          if (
+            Number(cur.kcal) !== STEPS_2026_12_05_V19.kcal ||
+            cur.name !== STEPS_2026_12_05_V19.name
+          ) {
+            d5.exercises[idx5] = { ...cur, ...STEPS_2026_12_05_V19 };
+            changed = true;
+          }
+        } else if (!hasWalking(d5)) {
+          d5.exercises.push({ ...STEPS_2026_12_05_V19 });
+          changed = true;
+        }
+      }
+
+      // ③ 12/6 (오늘) — 섭취 기록은 비우고 걷기만
+      if (!data["2026-12-06"]) {
+        data["2026-12-06"] = structuredClone(DEFAULT_DATA["2026-12-06"]);
+        changed = true;
+      } else {
+        const d6 = data["2026-12-06"];
+        if (!Array.isArray(d6.foods)) d6.foods = [];
+        if (!Array.isArray(d6.exercises)) d6.exercises = [];
+        if (!d6.label) {
+          d6.label = "12/6 (일, D-4)";
+          changed = true;
+        }
+        const idx6 = d6.exercises.findIndex(
+          (x) =>
+            x &&
+            (x.id === STEPS_2026_12_06_V19.id ||
+              (typeof x.name === "string" && x.name.indexOf("1,978") !== -1))
+        );
+        if (idx6 !== -1) {
+          const cur = d6.exercises[idx6];
+          if (
+            Number(cur.kcal) !== STEPS_2026_12_06_V19.kcal ||
+            cur.name !== STEPS_2026_12_06_V19.name
+          ) {
+            d6.exercises[idx6] = { ...cur, ...STEPS_2026_12_06_V19 };
+            changed = true;
+          }
+        } else if (!hasWalking(d6)) {
+          d6.exercises.push({ ...STEPS_2026_12_06_V19 });
+          changed = true;
+        }
+      }
+
+      try {
+        localStorage.setItem(MIGRATION_V19_KEY, "1");
+      } catch {}
+      return changed;
+    }
+
     function loadData() {
       let data;
       try {
@@ -1784,6 +1971,7 @@
       if (migrateSeedV16(data)) changed = true;
       if (migrateSeedV17(data)) changed = true;
       if (migrateSeedV18(data)) changed = true;
+      if (migrateSeedV19(data)) changed = true;
       if (changed) {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
