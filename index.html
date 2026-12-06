@@ -530,6 +530,7 @@
     const MIGRATION_V17_KEY = "chaeeun_diet_tracker_seed_v17";
     const MIGRATION_V18_KEY = "chaeeun_diet_tracker_seed_v18";
     const MIGRATION_V19_KEY = "chaeeun_diet_tracker_seed_v19";
+    const MIGRATION_V20_KEY = "chaeeun_diet_tracker_seed_v20";
 
     // 구버전 11/30 점심 기본값(3인 소량 쉐어 추정 220 / 180 / 70).
     // 점심 항목이 이 세 값 그대로일 때만 실제 섭취량으로 교체한다.
@@ -762,6 +763,19 @@
       kcal: 55
     };
 
+    // 1회성 마이그레이션(v20)용 12/6 세븐일레븐 대게딱지장 삼각김밥 1개 (245kcal, 탄 44 / 단 6 / 지 5)
+    // 12/6: 섭취 245 − 걷기 67 = 순 178kcal, 잔여 822kcal
+    const FOODS_2026_12_06_V20 = [
+      { key: ["대게딱지장", "삼각김밥"], item: { meal: "점심", name: "세븐일레븐 대게딱지장 삼각김밥 1개", kcal: 245, c: 44, p: 6, f: 5 } }
+    ];
+
+    // 1회성 마이그레이션(v20)용 12/6 최신 걷기 (2,389보 = 1.72km · 계단 상승 7층 / 하강 16층, -67kcal)
+    const STEPS_2026_12_06_V20 = {
+      id: "steps-2026-12-06",
+      name: "걷기 2,389보 (1.72km · 계단 상승 7층 / 하강 16층)",
+      kcal: 67
+    };
+
     // 1회성 마이그레이션(v9)용 12/2 점심·간식 기록 (모모유부 유부초밥 + 귤 + 오후 아아메 + 갓비움)
     const ADDITIONS_2026_12_02_V9 = [
       { key: ["모모유부", "유부초밥"], item: { meal: "점심", name: "모모유부(IFC L1) 쁘띠 유부초밥 8개 (추정)", kcal: 600, c: 96, p: 18, f: 16 } },
@@ -773,9 +787,11 @@
     const DEFAULT_DATA = {
       "2026-12-06": {
         label: "12/6 (일, D-4)",
-        foods: [],
+        foods: [
+          { meal: "점심", name: "세븐일레븐 대게딱지장 삼각김밥 1개", kcal: 245, c: 44, p: 6, f: 5 }
+        ],
         exercises: [
-          { id: "steps-2026-12-06", name: "걷기 1,978보 (1.38km · 계단 하강 16층)", kcal: 55 }
+          { id: "steps-2026-12-06", name: "걷기 2,389보 (1.72km · 계단 상승 7층 / 하강 16층)", kcal: 67 }
         ]
       },
       "2026-12-05": {
@@ -1944,6 +1960,73 @@
       return changed;
     }
 
+    // 1회성 마이그레이션(v20): 12/6(오늘) 탭에 ① 대게딱지장 삼각김밥 245kcal을 추가하고
+    //  ② 걷기 1,978보(-55kcal)를 최신 2,389보(-67kcal)로 교체한다.
+    //  이미 v19까지 저장된 브라우저에서도 이름 기준으로 중복 없이 넣고,
+    //  사용자가 직접 추가·수정한 항목·운동은 그대로 둔다.
+    function migrateSeedV20(data) {
+      try {
+        if (localStorage.getItem(MIGRATION_V20_KEY)) return false;
+      } catch {
+        return false;
+      }
+      let changed = false;
+      const hasWalking = (day) =>
+        (day.exercises || []).some(
+          (x) => x && typeof x.name === "string" && x.name.indexOf("걷기") !== -1
+        );
+
+      if (!data["2026-12-06"]) {
+        data["2026-12-06"] = structuredClone(DEFAULT_DATA["2026-12-06"]);
+        changed = true;
+      } else {
+        const d6 = data["2026-12-06"];
+        if (!Array.isArray(d6.foods)) d6.foods = [];
+        if (!Array.isArray(d6.exercises)) d6.exercises = [];
+        if (!d6.label) {
+          d6.label = "12/6 (일, D-4)";
+          changed = true;
+        }
+        FOODS_2026_12_06_V20.forEach(({ key, item }) => {
+          const exists = d6.foods.some(
+            (x) =>
+              x &&
+              typeof x.name === "string" &&
+              key.every((k) => x.name.indexOf(k) !== -1)
+          );
+          if (!exists) {
+            d6.foods.push({ ...item });
+            changed = true;
+          }
+        });
+        const idx6 = d6.exercises.findIndex(
+          (x) =>
+            x &&
+            (x.id === STEPS_2026_12_06_V20.id ||
+              (typeof x.name === "string" &&
+                (x.name.indexOf("1,978") !== -1 || x.name.indexOf("1978") !== -1)))
+        );
+        if (idx6 !== -1) {
+          const cur = d6.exercises[idx6];
+          if (
+            Number(cur.kcal) !== STEPS_2026_12_06_V20.kcal ||
+            cur.name !== STEPS_2026_12_06_V20.name
+          ) {
+            d6.exercises[idx6] = { ...cur, ...STEPS_2026_12_06_V20 };
+            changed = true;
+          }
+        } else if (!hasWalking(d6)) {
+          d6.exercises.push({ ...STEPS_2026_12_06_V20 });
+          changed = true;
+        }
+      }
+
+      try {
+        localStorage.setItem(MIGRATION_V20_KEY, "1");
+      } catch {}
+      return changed;
+    }
+
     function loadData() {
       let data;
       try {
@@ -1972,6 +2055,7 @@
       if (migrateSeedV17(data)) changed = true;
       if (migrateSeedV18(data)) changed = true;
       if (migrateSeedV19(data)) changed = true;
+      if (migrateSeedV20(data)) changed = true;
       if (changed) {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
