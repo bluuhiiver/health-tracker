@@ -531,6 +531,7 @@
     const MIGRATION_V18_KEY = "chaeeun_diet_tracker_seed_v18";
     const MIGRATION_V19_KEY = "chaeeun_diet_tracker_seed_v19";
     const MIGRATION_V20_KEY = "chaeeun_diet_tracker_seed_v20";
+    const MIGRATION_V21_KEY = "chaeeun_diet_tracker_seed_v21";
 
     // 구버전 11/30 점심 기본값(3인 소량 쉐어 추정 220 / 180 / 70).
     // 점심 항목이 이 세 값 그대로일 때만 실제 섭취량으로 교체한다.
@@ -776,6 +777,16 @@
       kcal: 67
     };
 
+    // 1회성 마이그레이션(v21)용 12/7(월) 점심 기록
+    // 덴뿌라 새우튀김 우동 4/5 접시 + 유부초밥 2개 + 치킨윙 1개 (점심)
+    // 섭취 725kcal (탄 99 / 단 22 / 지 24), 운동 미집계 → 순 725kcal, 잔여 275kcal
+    // (세븐일레븐 대게딱지장 삼각김밥 245kcal은 12/6 기록이라 v20에서 이미 반영됨)
+    const FOODS_2026_12_07_V21 = [
+      { key: ["우동"], item: { meal: "점심", name: "덴뿌라(새우튀김) 우동 4/5 접시 — 면·국물 일부 남김", kcal: 520, c: 78, p: 12, f: 16 } },
+      { key: ["유부초밥"], item: { meal: "점심", name: "유부초밥 2개", kcal: 110, c: 18, p: 3, f: 2 } },
+      { key: ["치킨윙"], item: { meal: "점심", name: "치킨윙 1개", kcal: 95, c: 3, p: 7, f: 6 } }
+    ];
+
     // 1회성 마이그레이션(v9)용 12/2 점심·간식 기록 (모모유부 유부초밥 + 귤 + 오후 아아메 + 갓비움)
     const ADDITIONS_2026_12_02_V9 = [
       { key: ["모모유부", "유부초밥"], item: { meal: "점심", name: "모모유부(IFC L1) 쁘띠 유부초밥 8개 (추정)", kcal: 600, c: 96, p: 18, f: 16 } },
@@ -785,6 +796,16 @@
     ];
 
     const DEFAULT_DATA = {
+      "2026-12-07": {
+        label: "12/7 (월, D-3)",
+        foods: [
+          { meal: "점심", name: "덴뿌라(새우튀김) 우동 4/5 접시 — 면·국물 일부 남김", kcal: 520, c: 78, p: 12, f: 16 },
+          { meal: "점심", name: "유부초밥 2개", kcal: 110, c: 18, p: 3, f: 2 },
+          { meal: "점심", name: "치킨윙 1개", kcal: 95, c: 3, p: 7, f: 6 }
+        ],
+        exercises: [],
+        stepsPending: true
+      },
       "2026-12-06": {
         label: "12/6 (일, D-4)",
         foods: [
@@ -2027,6 +2048,53 @@
       return changed;
     }
 
+    // 1회성 마이그레이션(v21): 12/7(월, D-3) 탭을 만들고 오늘 섭취(우동·유부초밥·치킨윙 = 725kcal)를 넣는다.
+    //  기기 걸음 수를 아직 읽을 수 없어 걸음 기록은 비워 두고 stepsPending 표시만 남긴다(저녁 정산에서 실제 걸음으로 교체).
+    //  이미 v20까지 저장된 브라우저에서도 이름 기준으로 중복 없이 넣고, 사용자가 직접 넣은 기록은 그대로 둔다.
+    function migrateSeedV21(data) {
+      try {
+        if (localStorage.getItem(MIGRATION_V21_KEY)) return false;
+      } catch {
+        return false;
+      }
+      let changed = false;
+
+      if (!data["2026-12-07"]) {
+        data["2026-12-07"] = structuredClone(DEFAULT_DATA["2026-12-07"]);
+        changed = true;
+      } else {
+        const d7 = data["2026-12-07"];
+        if (!Array.isArray(d7.foods)) d7.foods = [];
+        if (!Array.isArray(d7.exercises)) d7.exercises = [];
+        if (!d7.label) {
+          d7.label = "12/7 (월, D-3)";
+          changed = true;
+        }
+        FOODS_2026_12_07_V21.forEach(({ key, item }) => {
+          const exists = d7.foods.some(
+            (x) =>
+              x &&
+              typeof x.name === "string" &&
+              key.every((k) => x.name.indexOf(k) !== -1)
+          );
+          if (!exists) {
+            d7.foods.push({ ...item });
+            changed = true;
+          }
+        });
+        // 걷기 기록이 아직 없으면 대기 표시만 남긴다(사용자가 넣은 운동은 건드리지 않음).
+        if (!d7.stepsPending && d7.exercises.length === 0) {
+          d7.stepsPending = true;
+          changed = true;
+        }
+      }
+
+      try {
+        localStorage.setItem(MIGRATION_V21_KEY, "1");
+      } catch {}
+      return changed;
+    }
+
     function loadData() {
       let data;
       try {
@@ -2056,6 +2124,7 @@
       if (migrateSeedV18(data)) changed = true;
       if (migrateSeedV19(data)) changed = true;
       if (migrateSeedV20(data)) changed = true;
+      if (migrateSeedV21(data)) changed = true;
       if (changed) {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -2142,8 +2211,16 @@
 
       const exList = document.getElementById("exList");
       exList.innerHTML = "";
+      if (day.stepsPending) {
+        const pendingRow = document.createElement("div");
+        pendingRow.className = "item-row";
+        pendingRow.innerHTML = `<div class="item-info"><div class="item-meta">⏳ 걸음 수 집계 대기 중 — 기기 걸음 수를 확인한 뒤 실제 걸음·소모 칼로리로 반영할게요.</div></div>`;
+        exList.appendChild(pendingRow);
+      }
       if (day.exercises.length === 0) {
-        exList.innerHTML = `<div class="item-row"><div class="item-meta">아직 기록된 운동이 없어요. 운동을 추가하면 위 순 칼로리에서 바로 차감돼요.</div></div>`;
+        if (!day.stepsPending) {
+          exList.innerHTML += `<div class="item-row"><div class="item-meta">아직 기록된 운동이 없어요. 운동을 추가하면 위 순 칼로리에서 바로 차감돼요.</div></div>`;
+        }
       } else {
         day.exercises.forEach((item, idx) => {
           const row = document.createElement("div");
